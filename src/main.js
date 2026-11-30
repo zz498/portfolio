@@ -1,0 +1,206 @@
+import { io } from 'socket.io-client';
+import './style.css';
+
+const WIDTH = 1000;
+const HEIGHT = 500;
+const canvas = document.querySelector('#court');
+const context = canvas.getContext('2d');
+const overlay = document.querySelector('#court-overlay');
+const playButton = document.querySelector('#play-button');
+const overlayIcon = document.querySelector('#overlay-icon');
+const overlayTitle = document.querySelector('#overlay-title');
+const overlayCopy = document.querySelector('#overlay-copy');
+const clock = document.querySelector('#clock');
+const clockLabel = document.querySelector('#clock-label');
+const youScore = document.querySelector('#you-score');
+const opponentScore = document.querySelector('#opponent-score');
+const youLabel = document.querySelector('#you-label');
+const connectionLabel = document.querySelector('#connection-label');
+const connectionIndicator = document.querySelector('.online-indicator');
+const socketUrl = import.meta.env.VITE_SERVER_URL || 'http://localhost:3001';
+
+const socket = io(socketUrl, { autoConnect: true, reconnection: true });
+let matchActive = false;
+let playerSide = null;
+let latestState = null;
+let paddleValue = 0.5;
+let lastPaddleSentAt = 0;
+let keyboardInterval = null;
+
+function resizeCanvas() {
+  const bounds = canvas.getBoundingClientRect();
+  const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = Math.round(bounds.width * pixelRatio);
+  canvas.height = Math.round(bounds.height * pixelRatio);
+  context.setTransform(canvas.width / WIDTH, 0, 0, canvas.height / HEIGHT, 0, 0);
+  draw();
+}
+
+function draw() {
+  context.clearRect(0, 0, WIDTH, HEIGHT);
+  context.fillStyle = '#0b1115';
+  context.fillRect(0, 0, WIDTH, HEIGHT);
+
+  context.setLineDash([8, 13]);
+  context.strokeStyle = '#263138';
+  context.lineWidth = 2;
+  context.beginPath();
+  context.moveTo(WIDTH / 2, 20);
+  context.lineTo(WIDTH / 2, HEIGHT - 20);
+  context.stroke();
+  context.setLineDash([]);
+
+  const leftY = latestState?.leftY ?? HEIGHT / 2;
+  const rightY = latestState?.rightY ?? HEIGHT / 2;
+  const leftColor = playerSide === 'left' ? '#c5f46b' : '#7b8b92';
+  const rightColor = playerSide === 'right' ? '#c5f46b' : '#7b8b92';
+  roundedRect(28, leftY - 43, 13, 86, 6, leftColor);
+  roundedRect(WIDTH - 41, rightY - 43, 13, 86, 6, rightColor);
+
+  const ball = latestState?.ball ?? { x: WIDTH / 2, y: HEIGHT / 2 };
+  context.shadowColor = '#c5f46b';
+  context.shadowBlur = 18;
+  context.fillStyle = '#e4ffb2';
+  context.beginPath();
+  context.arc(ball.x, ball.y, 8, 0, Math.PI * 2);
+  context.fill();
+  context.shadowBlur = 0;
+
+  if (!matchActive) {
+    context.fillStyle = 'rgba(255,255,255,.025)';
+    context.fillRect(WIDTH / 2 - 1, 0, 2, HEIGHT);
+  }
+}
+
+function roundedRect(x, y, width, height, radius, color) {
+  context.fillStyle = color;
+  context.beginPath();
+  context.roundRect(x, y, width, height, radius);
+  context.fill();
+}
+
+function showOverlay(icon, title, copy, buttonText, disabled = false) {
+  overlayIcon.textContent = icon;
+  overlayTitle.textContent = title;
+  overlayCopy.textContent = copy;
+  playButton.innerHTML = `${buttonText} <span aria-hidden="true">→</span>`;
+  playButton.disabled = disabled;
+  overlay.classList.remove('hidden');
+}
+
+function formatTime(milliseconds) {
+  const seconds = Math.ceil(Math.max(0, milliseconds) / 1000);
+  return `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
+}
+
+function sendPaddle(value) {
+  paddleValue = Math.min(1, Math.max(0, value));
+  const now = performance.now();
+  if (matchActive && now - lastPaddleSentAt > 25) {
+    socket.emit('paddle', paddleValue);
+    lastPaddleSentAt = now;
+  }
+}
+
+function setPaddleFromPointer(event) {
+  const bounds = canvas.getBoundingClientRect();
+  sendPaddle((event.clientY - bounds.top) / bounds.height);
+}
+
+canvas.addEventListener('pointerdown', (event) => {
+  canvas.setPointerCapture(event.pointerId);
+  setPaddleFromPointer(event);
+});
+canvas.addEventListener('pointermove', (event) => {
+  if (event.buttons || event.pointerType === 'touch') setPaddleFromPointer(event);
+});
+
+window.addEventListener('keydown', (event) => {
+  if (!['ArrowUp', 'ArrowDown', 'w', 's'].includes(event.key)) return;
+  event.preventDefault();
+  if (keyboardInterval) return;
+  keyboardInterval = window.setInterval(() => {
+    const direction = event.key === 'ArrowUp' || event.key.toLowerCase() === 'w' ? -1 : 1;
+    sendPaddle(paddleValue + direction * 0.035);
+  }, 30);
+});
+window.addEventListener('keyup', () => {
+  window.clearInterval(keyboardInterval);
+  keyboardInterval = null;
+});
+
+playButton.addEventListener('click', () => {
+  if (!socket.connected) {
+    socket.connect();
+    showOverlay('↗', 'Reconnecting...', 'Connecting to the match server.', 'CONNECTING', true);
+    return;
+  }
+  socket.emit('joinQueue');
+  showOverlay('···', 'Finding your opponent', 'You’ll be on the court in a moment.', 'SEARCHING', true);
+});
+
+socket.on('connect', () => {
+  connectionLabel.textContent = 'ONLINE';
+  connectionIndicator.classList.add('connected');
+  playButton.disabled = false;
+  if (overlayTitle.textContent === 'Reconnecting...') {
+    showOverlay('↗', 'Ready when you are.', 'A new match lasts exactly two minutes.', 'FIND AN OPPONENT');
+  }
+});
+
+socket.on('disconnect', () => {
+  connectionLabel.textContent = 'OFFLINE';
+  connectionIndicator.classList.remove('connected');
+  matchActive = false;
+  showOverlay('!', 'Connection lost', 'Check your connection, then try again.', 'RECONNECT');
+  draw();
+});
+
+socket.on('waiting', () => {
+  showOverlay('···', 'Finding your opponent', 'You’ll be on the court in a moment.', 'SEARCHING', true);
+});
+
+socket.on('matchStart', ({ side, durationMs }) => {
+  playerSide = side;
+  matchActive = true;
+  latestState = null;
+  youLabel.innerHTML = `YOU <span class="player-side">— ${side.toUpperCase()}</span>`;
+  youScore.textContent = '00';
+  opponentScore.textContent = '00';
+  clock.textContent = formatTime(durationMs);
+  clockLabel.textContent = 'MATCH TIME';
+  clock.classList.remove('urgent');
+  overlay.classList.add('hidden');
+  draw();
+});
+
+socket.on('state', (state) => {
+  if (!matchActive) return;
+  latestState = state;
+  const ownScore = playerSide === 'left' ? state.leftScore : state.rightScore;
+  const otherScore = playerSide === 'left' ? state.rightScore : state.leftScore;
+  youScore.textContent = String(ownScore).padStart(2, '0');
+  opponentScore.textContent = String(otherScore).padStart(2, '0');
+  clock.textContent = formatTime(state.remainingMs);
+  clock.classList.toggle('urgent', state.remainingMs <= 15000);
+  draw();
+});
+
+socket.on('matchEnd', ({ result, reason }) => {
+  matchActive = false;
+  const title = result === 'win' ? 'Rally well played.' : result === 'loss' ? 'So close.' : 'Match complete.';
+  const copy = reason === 'opponent-disconnected'
+    ? 'Your opponent disconnected. Find someone new for another two-minute match.'
+    : result === 'draw'
+      ? 'A level finish. Want a rematch?'
+      : `The two-minute match is over. ${result === 'win' ? 'You take the win.' : 'Ready for another rally?'}`;
+  clock.textContent = '00:00';
+  showOverlay(result === 'win' ? '✦' : '↻', title, copy, 'PLAY AGAIN');
+  draw();
+});
+
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+window.setInterval(() => {
+  if (!matchActive || !latestState) draw();
+}, 1000);

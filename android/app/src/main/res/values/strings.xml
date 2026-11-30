@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Arcade Pong</string>
+    <string name="title_activity_main">Arcade Pong</string>
+    <string name="package_name">io.github.zz498.arcadepong</string>
+    <string name="custom_url_scheme">io.github.zz498.arcadepong</string>
+</resources>

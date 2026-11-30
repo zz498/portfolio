@@ -1,0 +1,75 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { io as createClient } from 'socket.io-client';
+import { spawn } from 'node:child_process';
+
+describe('Arcade Pong match server', () => {
+  it('queues two players, starts a two-minute match, and streams its state', async () => {
+    const port = 3100 + Math.floor(Math.random() * 500);
+    const server = spawn(process.execPath, ['server/index.js'], {
+      env: { ...process.env, PORT: String(port) },
+      stdio: 'ignore'
+    });
+    const clients = [];
+
+    try {
+      await waitForServer(port);
+      const first = createClient(`http://127.0.0.1:${port}`, { reconnection: false });
+      clients.push(first);
+      await once(first, 'connect');
+      const waiting = once(first, 'waiting');
+      first.emit('joinQueue');
+      await waiting;
+
+      const second = createClient(`http://127.0.0.1:${port}`, { reconnection: false });
+      clients.push(second);
+      await once(second, 'connect');
+      const firstStart = once(first, 'matchStart');
+      const secondStart = once(second, 'matchStart');
+      const firstState = once(first, 'state');
+      second.emit('joinQueue');
+
+      const [leftMatch, rightMatch, state] = await Promise.all([firstStart, secondStart, firstState]);
+      assert.equal(leftMatch.durationMs, 120_000);
+      assert.equal(rightMatch.durationMs, 120_000);
+      assert.notEqual(leftMatch.side, rightMatch.side);
+      assert.ok(state.remainingMs <= 120_000 && state.remainingMs > 119_000);
+      assert.equal(typeof state.ball.x, 'number');
+
+      const movedState = once(first, 'state');
+      first.emit('paddle', 0);
+      const updatedState = await movedState;
+      assert.equal(updatedState[`${leftMatch.side}Y`], 43);
+    } finally {
+      for (const client of clients) client.disconnect();
+      server.kill('SIGTERM');
+    }
+  });
+});
+
+function once(socket, event) {
+  return new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => reject(new Error(`Timed out waiting for ${event}`)), 5000);
+    socket.once(event, (value) => {
+      clearTimeout(timeout);
+      resolve(value);
+    });
+    socket.once('connect_error', (error) => {
+      clearTimeout(timeout);
+      reject(error);
+    });
+  });
+}
+
+async function waitForServer(port) {
+  const end = Date.now() + 5000;
+  while (Date.now() < end) {
+    try {
+      const response = await fetch(`http://127.0.0.1:${port}/health`);
+      if (response.ok) return;
+    } catch {
+      await new Promise((resolve) => setTimeout(resolve, 40));
+    }
+  }
+  throw new Error('Match server did not start');
+}

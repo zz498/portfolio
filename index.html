@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#090d12" />
+    <meta name="description" content="A fast, head-to-head online Pong match. Two players, one two-minute rally." />
+    <title>Arcade Pong — Online Match</title>
+  </head>
+  <body>
+    <div class="page-shell">
+      <header class="topbar">
+        <a class="brand" href="/" aria-label="Arcade Pong home">
+          <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span>ARCADE<span class="brand-light">/</span>PONG</span>
+        </a>
+        <span class="online-indicator"><span class="online-dot"></span><span id="connection-label">CONNECTING</span></span>
+      </header>
+
+      <main>
+        <section class="intro">
+          <p class="eyebrow"><span class="eyebrow-line"></span>THE ORIGINAL. REWIRED.</p>
+          <h1>One court.<br /><span>Two minutes.</span></h1>
+          <p class="intro-copy">A quick, head-to-head rally. Find an opponent and make every return count.</p>
+        </section>
+
+        <section class="arena-card" aria-label="Online Pong game">
+          <div class="scoreboard">
+            <div class="player-score">
+              <span class="player-label" id="you-label">YOU <span class="player-side">—</span></span>
+              <span class="score-number" id="you-score">00</span>
+            </div>
+            <div class="match-clock">
+              <span class="clock-label" id="clock-label">MATCH TIME</span>
+              <span class="clock-number" id="clock">02:00</span>
+            </div>
+            <div class="player-score opponent-score">
+              <span class="player-label">OPPONENT</span>
+              <span class="score-number" id="opponent-score">00</span>
+            </div>
+          </div>
+
+          <div class="court-wrap" id="court-wrap">
+            <canvas id="court" aria-label="Pong court. Drag or use the arrow keys to move your paddle."></canvas>
+            <div class="court-overlay" id="court-overlay">
+              <span class="overlay-icon" id="overlay-icon">↗</span>
+              <h2 id="overlay-title">Ready when you are.</h2>
+              <p id="overlay-copy">A new match lasts exactly two minutes.</p>
+              <button class="primary-button" id="play-button" type="button">FIND AN OPPONENT <span aria-hidden="true">→</span></button>
+            </div>
+          </div>
+
+          <div class="arena-footer">
+            <span class="control-hint"><span class="keycap">↑</span><span class="keycap">↓</span> MOVE YOUR PADDLE</span>
+            <span class="match-tag"><span class="online-dot"></span> LIVE MULTIPLAYER</span>
+            <span class="control-hint touch-hint">DRAG TO MOVE</span>
+          </div>
+        </section>
+
+        <p class="footnote"><span>01</span> SERVE FAST. STAY SHARP. HAVE FUN.</p>
+      </main>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
