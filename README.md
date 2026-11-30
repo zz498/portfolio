@@ -25,7 +25,7 @@ The included [Render Blueprint](./render.yaml) deploys the Node.js match server 
 
 Render's free service supports WebSockets, but spins down after 15 minutes without inbound traffic and can take about a minute to wake. Free services can also be restarted and are subject to a 750-instance-hour monthly workspace limit, so this is suitable for a hobby game rather than an always-on production server.
 
-Configure the frontend build with the public HTTPS URL of the match server:
+The production client is configured in [.env.production](./.env.production) to use the live Render service at [arcade-pong-server.onrender.com](https://arcade-pong-server.onrender.com/health). `npm run build` embeds this URL. To use a different server, override it when building:
 
 ```sh
 VITE_SERVER_URL=https://your-match-server.example.com npm run build
@@ -38,8 +38,7 @@ The URL is embedded in the built client. Use the same command before creating an
 Install Android Studio and its Android SDK, then set up the Capacitor Android project:
 
 ```sh
-npx cap add android
-VITE_SERVER_URL=https://your-match-server.example.com npm run build
+npm run build
 npx cap sync android
 npx cap open android
 ```
