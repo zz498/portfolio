@@ -48,6 +48,7 @@ In Android Studio, build a signed APK from **Build → Generate Signed Bundle / 
 ## Controls
 
 - **Android / touch:** drag vertically on the court to move your paddle.
+- **Mobile fullscreen:** use the fullscreen button; the bottom slider moves your paddle up and down.
 - **Desktop:** move the pointer over the court, or use the up/down arrow keys or W/S.
 - **Training:** choose **Train Solo** to play a two-minute match against the CPU. Training works without a server connection.
 - Online and training matches finish after two minutes; the higher score wins.

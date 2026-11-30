@@ -19,6 +19,12 @@ const opponentScore = document.querySelector('#opponent-score');
 const youLabel = document.querySelector('#you-label');
 const opponentLabel = document.querySelector('#opponent-label');
 const matchTagText = document.querySelector('#match-tag-text');
+const arenaCard = document.querySelector('.arena-card');
+const fullscreenButton = document.querySelector('#fullscreen-button');
+const fullscreenStatus = document.querySelector('#fullscreen-status');
+const paddleSlider = document.querySelector('#paddle-slider');
+const sliderStart = document.querySelector('#slider-start');
+const sliderEnd = document.querySelector('#slider-end');
 const connectionLabel = document.querySelector('#connection-label');
 const connectionIndicator = document.querySelector('.online-indicator');
 const socketUrl = import.meta.env.VITE_SERVER_URL || 'http://localhost:3001';
@@ -42,14 +48,23 @@ function resizeCanvas() {
   const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
   canvas.width = Math.round(bounds.width * pixelRatio);
   canvas.height = Math.round(bounds.height * pixelRatio);
-  context.setTransform(canvas.width / WIDTH, 0, 0, canvas.height / HEIGHT, 0, 0);
   draw();
 }
 
 function draw() {
-  context.clearRect(0, 0, WIDTH, HEIGHT);
+  context.setTransform(1, 0, 0, 1, 0, 0);
+  context.clearRect(0, 0, canvas.width, canvas.height);
   context.fillStyle = '#0b1115';
-  context.fillRect(0, 0, WIDTH, HEIGHT);
+  context.fillRect(0, 0, canvas.width, canvas.height);
+
+  if (arenaCard.classList.contains('portrait-fullscreen')) {
+    const { scale, offsetX, offsetY } = getPortraitCourtMetrics();
+    context.translate(offsetX, offsetY + WIDTH * scale);
+    context.rotate(-Math.PI / 2);
+    context.scale(scale, scale);
+  } else {
+    context.setTransform(canvas.width / WIDTH, 0, 0, canvas.height / HEIGHT, 0, 0);
+  }
 
   context.setLineDash([8, 13]);
   context.strokeStyle = '#263138';
@@ -89,6 +104,15 @@ function roundedRect(x, y, width, height, radius, color) {
   context.fill();
 }
 
+function getPortraitCourtMetrics() {
+  const scale = Math.min(canvas.width / HEIGHT, canvas.height / WIDTH);
+  return {
+    scale,
+    offsetX: (canvas.width - HEIGHT * scale) / 2,
+    offsetY: (canvas.height - WIDTH * scale) / 2
+  };
+}
+
 function showOverlay(icon, title, copy, buttonText, disabled = false, trainingText = 'TRAIN SOLO') {
   overlayIcon.textContent = icon;
   overlayTitle.textContent = title;
@@ -107,6 +131,7 @@ function formatTime(milliseconds) {
 
 function sendPaddle(value) {
   paddleValue = Math.min(1, Math.max(0, value));
+  paddleSlider.value = String(paddleValue);
   if (matchActive && activeMode === 'training') {
     trainingState.leftY = Math.max(43, Math.min(HEIGHT - 43, paddleValue * HEIGHT));
     latestState.leftY = trainingState.leftY;
@@ -122,8 +147,20 @@ function sendPaddle(value) {
 
 function setPaddleFromPointer(event) {
   const bounds = canvas.getBoundingClientRect();
+  if (arenaCard.classList.contains('portrait-fullscreen')) {
+    const pixelRatio = canvas.width / bounds.width;
+    const { scale, offsetX } = getPortraitCourtMetrics();
+    const courtPosition = (event.clientX - bounds.left) * pixelRatio - offsetX;
+    sendPaddle(courtPosition / (HEIGHT * scale));
+    return;
+  }
   sendPaddle((event.clientY - bounds.top) / bounds.height);
 }
+
+paddleSlider.addEventListener('input', () => {
+  const value = Number(paddleSlider.value);
+  sendPaddle(value);
+});
 
 canvas.addEventListener('pointerdown', (event) => {
   canvas.setPointerCapture(event.pointerId);
@@ -146,6 +183,67 @@ window.addEventListener('keyup', () => {
   window.clearInterval(keyboardInterval);
   keyboardInterval = null;
 });
+
+function updateFullscreenState() {
+  const isFullscreen = document.fullscreenElement === arenaCard
+    || document.webkitFullscreenElement === arenaCard
+    || arenaCard.classList.contains('fullscreen-fallback');
+  arenaCard.classList.toggle('fullscreen-active', isFullscreen);
+  const portraitGame = isFullscreen
+    && window.innerWidth <= 600
+    && window.matchMedia('(orientation: portrait)').matches;
+  arenaCard.classList.toggle('portrait-fullscreen', portraitGame);
+  sliderStart.textContent = portraitGame ? '←' : '↑';
+  sliderEnd.textContent = portraitGame ? '→' : '↓';
+  paddleSlider.setAttribute(
+    'aria-label',
+    portraitGame
+      ? 'Paddle position. Slide left or right to move the bottom paddle.'
+      : 'Paddle position. Slide left for up and right for down.'
+  );
+  fullscreenButton.setAttribute('aria-label', isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen');
+  fullscreenButton.title = isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen';
+  fullscreenButton.querySelector('.fullscreen-button-label').textContent = isFullscreen ? 'EXIT' : 'FULLSCREEN';
+  fullscreenStatus.textContent = '';
+  window.requestAnimationFrame(resizeCanvas);
+}
+
+fullscreenButton.addEventListener('click', async () => {
+  fullscreenStatus.textContent = '';
+  if (arenaCard.classList.contains('fullscreen-fallback')) {
+    arenaCard.classList.remove('fullscreen-fallback');
+    document.body.classList.remove('immersive-active');
+    updateFullscreenState();
+    return;
+  }
+
+  try {
+    if (document.fullscreenElement === arenaCard || document.webkitFullscreenElement === arenaCard) {
+      if (document.exitFullscreen) await document.exitFullscreen();
+      else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+      return;
+    }
+
+    if (arenaCard.requestFullscreen) await arenaCard.requestFullscreen();
+    else if (arenaCard.webkitRequestFullscreen) arenaCard.webkitRequestFullscreen();
+    else {
+      enterImmersiveFallback();
+    }
+  } catch {
+    enterImmersiveFallback();
+  }
+});
+
+function enterImmersiveFallback() {
+  arenaCard.classList.add('fullscreen-fallback');
+  document.body.classList.add('immersive-active');
+  fullscreenStatus.textContent = 'Immersive view enabled. Browser controls may remain visible.';
+  updateFullscreenState();
+}
+
+document.addEventListener('fullscreenchange', updateFullscreenState);
+document.addEventListener('webkitfullscreenchange', updateFullscreenState);
+window.addEventListener('orientationchange', updateFullscreenState);
 
 playButton.addEventListener('click', () => {
   activeMode = 'online';
@@ -172,6 +270,7 @@ function startTraining() {
   playerSide = 'left';
   matchActive = true;
   paddleValue = 0.5;
+  paddleSlider.value = '0.5';
   trainingState = createTrainingState();
   latestState = {
     ...trainingState,
@@ -265,6 +364,8 @@ socket.on('matchStart', ({ side, durationMs }) => {
   playerSide = side;
   matchActive = true;
   trainingFrameId = null;
+  paddleValue = 0.5;
+  paddleSlider.value = '0.5';
   latestState = null;
   youLabel.innerHTML = `YOU <span class="player-side">— ${side.toUpperCase()}</span>`;
   opponentLabel.textContent = 'OPPONENT';
@@ -283,6 +384,7 @@ socket.on('state', (state) => {
   latestState = state;
   const ownScore = playerSide === 'left' ? state.leftScore : state.rightScore;
   const otherScore = playerSide === 'left' ? state.rightScore : state.leftScore;
+  paddleSlider.value = String((playerSide === 'left' ? state.leftY : state.rightY) / HEIGHT);
   youScore.textContent = String(ownScore).padStart(2, '0');
   opponentScore.textContent = String(otherScore).padStart(2, '0');
   clock.textContent = formatTime(state.remainingMs);
@@ -305,7 +407,10 @@ socket.on('matchEnd', ({ result, reason }) => {
   draw();
 });
 
-window.addEventListener('resize', resizeCanvas);
+window.addEventListener('resize', () => {
+  updateFullscreenState();
+  resizeCanvas();
+});
 resizeCanvas();
 window.setInterval(() => {
   if (!matchActive || !latestState) draw();

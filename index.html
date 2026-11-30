@@ -53,10 +53,19 @@
             </div>
           </div>
 
+          <div class="touch-control">
+            <label class="touch-control-label" for="paddle-slider">PADDLE</label>
+            <span class="slider-endpoint" id="slider-start" aria-hidden="true">↑</span>
+            <input id="paddle-slider" type="range" min="0" max="1" step="0.001" value="0.5" aria-label="Paddle position. Slide left for up and right for down." />
+            <span class="slider-endpoint" id="slider-end" aria-hidden="true">↓</span>
+          </div>
+
           <div class="arena-footer">
             <span class="control-hint"><span class="keycap">↑</span><span class="keycap">↓</span> MOVE YOUR PADDLE</span>
             <span class="match-tag"><span class="online-dot"></span><span id="match-tag-text">LIVE MULTIPLAYER</span></span>
             <span class="control-hint touch-hint">DRAG TO MOVE</span>
+            <button class="fullscreen-button" id="fullscreen-button" type="button" aria-label="Enter fullscreen" title="Enter fullscreen"><span aria-hidden="true">⛶</span><span class="fullscreen-button-label">FULLSCREEN</span></button>
+            <span class="fullscreen-status" id="fullscreen-status" role="status" aria-live="polite"></span>
           </div>
         </section>
 
