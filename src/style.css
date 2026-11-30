@@ -127,6 +127,7 @@ h1 span { color: #859098; }
 .court-overlay p { margin: 7px 0 19px; color: #9da8ad; font-size: 12px; }
 .overlay-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 9px; }
 .touch-control { display: none; }
+.pause-button[hidden] { display: none; }
 .primary-button {
   display: inline-flex;
   align-items: center;
@@ -175,6 +176,23 @@ h1 span { color: #859098; }
 .keycap { width: 17px; height: 18px; display: inline-grid; place-items: center; border: 1px solid #354047; border-radius: 3px; color: #b4bec2; font-size: 10px; }
 .match-tag { font-size: 9px; }
 .touch-hint { display: none; }
+.pause-button {
+  min-height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 10px;
+  border: 1px solid #354047;
+  border-radius: 4px;
+  background: transparent;
+  color: #aeb8bb;
+  font: 9px var(--mono);
+  letter-spacing: .04em;
+  cursor: pointer;
+}
+.pause-button:hover { border-color: var(--lime); color: var(--lime); }
+.pause-button > span:first-child { font-size: 16px; line-height: 1; }
 .fullscreen-button {
   min-height: 34px;
   display: inline-flex;
@@ -220,17 +238,25 @@ body.immersive-active { overflow: hidden; }
 .arena-card.fullscreen-active .court-wrap { min-height: 0; aspect-ratio: auto; }
 .arena-card:fullscreen .touch-control,
 .arena-card.fullscreen-active .touch-control {
-  min-height: 72px;
+  min-height: 80px;
   display: grid;
-  grid-template-columns: auto 24px minmax(100px, 1fr) 24px;
-  align-items: center;
-  gap: 10px;
-  padding: 10px max(16px, env(safe-area-inset-right)) 10px max(16px, env(safe-area-inset-left));
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 44px;
+  justify-items: center;
+  gap: 2px;
+  padding: 6px max(16px, env(safe-area-inset-right)) 8px max(16px, env(safe-area-inset-left));
   border-top: 1px solid var(--line);
   background: #10171b;
   touch-action: none;
 }
 .touch-control-label { color: #89949a; font: 9px var(--mono); letter-spacing: .1em; }
+.slider-track {
+  width: min(100%, 680px);
+  display: grid;
+  grid-template-columns: 24px minmax(100px, 1fr) 24px;
+  align-items: center;
+  gap: 10px;
+}
 .slider-endpoint { color: #9aa5a9; text-align: center; font: 16px var(--mono); }
 #paddle-slider {
   width: 100%;
@@ -283,15 +309,19 @@ body.immersive-active { overflow: hidden; }
   .control-hint { font-size: 8px; }
   .keycap { display: none; }
   .touch-hint { display: inline; }
+  .arena-footer > .control-hint:first-child { display: none; }
+  .pause-button { width: 36px; padding: 0; }
+  .pause-button-label { display: none; }
   .fullscreen-button { width: 36px; padding: 0; }
   .fullscreen-button-label { display: none; }
   .arena-card:not(:fullscreen):not(.fullscreen-active) .touch-control {
-    min-height: 66px;
+    min-height: 78px;
     display: grid;
-    grid-template-columns: auto 20px minmax(80px, 1fr) 20px;
-    align-items: center;
-    gap: 6px;
-    padding: 8px 12px;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 44px;
+    justify-items: center;
+    gap: 2px;
+    padding: 5px 12px 7px;
     border-top: 1px solid var(--line);
     background: #10171b;
     touch-action: none;
@@ -301,7 +331,7 @@ body.immersive-active { overflow: hidden; }
   .arena-card:fullscreen .scoreboard,
   .arena-card.fullscreen-active .scoreboard { min-height: 64px; padding: 8px 15px; }
   .arena-card:fullscreen .touch-control,
-  .arena-card.fullscreen-active .touch-control { min-height: 76px; }
+  .arena-card.fullscreen-active .touch-control { min-height: 84px; }
   .arena-card:fullscreen .arena-footer,
   .arena-card.fullscreen-active .arena-footer {
     min-height: calc(44px + env(safe-area-inset-bottom));

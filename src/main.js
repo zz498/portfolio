@@ -25,6 +25,7 @@ const fullscreenStatus = document.querySelector('#fullscreen-status');
 const paddleSlider = document.querySelector('#paddle-slider');
 const sliderStart = document.querySelector('#slider-start');
 const sliderEnd = document.querySelector('#slider-end');
+const pauseButton = document.querySelector('#pause-button');
 const connectionLabel = document.querySelector('#connection-label');
 const connectionIndicator = document.querySelector('.online-indicator');
 const socketUrl = import.meta.env.VITE_SERVER_URL || 'http://localhost:3001';
@@ -41,6 +42,8 @@ let trainingState = null;
 let trainingStartedAt = 0;
 let trainingPreviousFrame = null;
 let trainingFrameId = null;
+let trainingPaused = false;
+let trainingPausedAt = 0;
 let queueAfterConnect = false;
 
 function resizeCanvas() {
@@ -256,7 +259,11 @@ playButton.addEventListener('click', () => {
   joinOnlineQueue();
 });
 
-trainingButton.addEventListener('click', startTraining);
+trainingButton.addEventListener('click', () => {
+  if (trainingPaused) resumeTraining();
+  else startTraining();
+});
+pauseButton.addEventListener('click', toggleTrainingPause);
 
 function joinOnlineQueue() {
   queueAfterConnect = false;
@@ -279,6 +286,8 @@ function startTraining() {
   };
   trainingStartedAt = performance.now();
   trainingPreviousFrame = null;
+  trainingPaused = false;
+  trainingPausedAt = 0;
   youLabel.innerHTML = 'YOU <span class="player-side">— PLAYER</span>';
   opponentLabel.textContent = 'CPU';
   youScore.textContent = '00';
@@ -287,8 +296,42 @@ function startTraining() {
   clockLabel.textContent = 'TRAINING';
   clock.classList.remove('urgent');
   matchTagText.textContent = 'SOLO TRAINING';
+  pauseButton.hidden = false;
+  pauseButton.setAttribute('aria-label', 'Pause training');
+  pauseButton.querySelector('.pause-button-label').textContent = 'PAUSE';
   overlay.classList.add('hidden');
   draw();
+  trainingFrameId = requestAnimationFrame(runTrainingFrame);
+}
+
+function toggleTrainingPause() {
+  if (!matchActive || activeMode !== 'training') return;
+  if (trainingPaused) {
+    resumeTraining();
+    return;
+  }
+
+  trainingPaused = true;
+  trainingPausedAt = performance.now();
+  if (trainingFrameId !== null) cancelAnimationFrame(trainingFrameId);
+  trainingFrameId = null;
+  pauseButton.setAttribute('aria-label', 'Resume training');
+  pauseButton.querySelector('.pause-button-label').textContent = 'RESUME';
+  showOverlay('Ⅱ', 'Training paused', 'The ball and clock are paused. Resume when you’re ready.', 'ONLINE', false, 'RESUME');
+  playButton.hidden = true;
+}
+
+function resumeTraining() {
+  if (!trainingPaused || !matchActive || activeMode !== 'training') return;
+  trainingStartedAt += performance.now() - trainingPausedAt;
+  trainingPausedAt = 0;
+  trainingPaused = false;
+  trainingPreviousFrame = null;
+  overlay.classList.add('hidden');
+  playButton.hidden = false;
+  trainingButton.textContent = 'TRAIN SOLO';
+  pauseButton.setAttribute('aria-label', 'Pause training');
+  pauseButton.querySelector('.pause-button-label').textContent = 'PAUSE';
   trainingFrameId = requestAnimationFrame(runTrainingFrame);
 }
 
@@ -320,6 +363,8 @@ function runTrainingFrame(timestamp) {
 function finishTraining() {
   matchActive = false;
   trainingFrameId = null;
+  trainingPaused = false;
+  pauseButton.hidden = true;
   const result = trainingState.leftScore > trainingState.rightScore
     ? 'Ahead on points.'
     : trainingState.leftScore < trainingState.rightScore
@@ -363,6 +408,8 @@ socket.on('matchStart', ({ side, durationMs }) => {
   activeMode = 'online';
   playerSide = side;
   matchActive = true;
+  trainingPaused = false;
+  pauseButton.hidden = true;
   trainingFrameId = null;
   paddleValue = 0.5;
   paddleSlider.value = '0.5';
@@ -395,6 +442,7 @@ socket.on('state', (state) => {
 socket.on('matchEnd', ({ result, reason }) => {
   if (activeMode !== 'online') return;
   matchActive = false;
+  pauseButton.hidden = true;
   matchTagText.textContent = 'LIVE MULTIPLAYER';
   const title = result === 'win' ? 'Rally well played.' : result === 'loss' ? 'So close.' : 'Match complete.';
   const copy = reason === 'opponent-disconnected'
