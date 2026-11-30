@@ -1,4 +1,5 @@
 import { io } from 'socket.io-client';
+import { advanceTrainingState, createTrainingState, TRAINING_DURATION_MS } from './training.js';
 import './style.css';
 
 const WIDTH = 1000;
@@ -7,6 +8,7 @@ const canvas = document.querySelector('#court');
 const context = canvas.getContext('2d');
 const overlay = document.querySelector('#court-overlay');
 const playButton = document.querySelector('#play-button');
+const trainingButton = document.querySelector('#training-button');
 const overlayIcon = document.querySelector('#overlay-icon');
 const overlayTitle = document.querySelector('#overlay-title');
 const overlayCopy = document.querySelector('#overlay-copy');
@@ -15,17 +17,25 @@ const clockLabel = document.querySelector('#clock-label');
 const youScore = document.querySelector('#you-score');
 const opponentScore = document.querySelector('#opponent-score');
 const youLabel = document.querySelector('#you-label');
+const opponentLabel = document.querySelector('#opponent-label');
+const matchTagText = document.querySelector('#match-tag-text');
 const connectionLabel = document.querySelector('#connection-label');
 const connectionIndicator = document.querySelector('.online-indicator');
 const socketUrl = import.meta.env.VITE_SERVER_URL || 'http://localhost:3001';
 
 const socket = io(socketUrl, { autoConnect: true, reconnection: true });
 let matchActive = false;
+let activeMode = 'online';
 let playerSide = null;
 let latestState = null;
 let paddleValue = 0.5;
 let lastPaddleSentAt = 0;
 let keyboardInterval = null;
+let trainingState = null;
+let trainingStartedAt = 0;
+let trainingPreviousFrame = null;
+let trainingFrameId = null;
+let queueAfterConnect = false;
 
 function resizeCanvas() {
   const bounds = canvas.getBoundingClientRect();
@@ -79,12 +89,14 @@ function roundedRect(x, y, width, height, radius, color) {
   context.fill();
 }
 
-function showOverlay(icon, title, copy, buttonText, disabled = false) {
+function showOverlay(icon, title, copy, buttonText, disabled = false, trainingText = 'TRAIN SOLO') {
   overlayIcon.textContent = icon;
   overlayTitle.textContent = title;
   overlayCopy.textContent = copy;
   playButton.innerHTML = `${buttonText} <span aria-hidden="true">→</span>`;
   playButton.disabled = disabled;
+  trainingButton.textContent = trainingText;
+  trainingButton.disabled = disabled;
   overlay.classList.remove('hidden');
 }
 
@@ -95,8 +107,14 @@ function formatTime(milliseconds) {
 
 function sendPaddle(value) {
   paddleValue = Math.min(1, Math.max(0, value));
+  if (matchActive && activeMode === 'training') {
+    trainingState.leftY = Math.max(43, Math.min(HEIGHT - 43, paddleValue * HEIGHT));
+    latestState.leftY = trainingState.leftY;
+    draw();
+    return;
+  }
   const now = performance.now();
-  if (matchActive && now - lastPaddleSentAt > 25) {
+  if (matchActive && activeMode === 'online' && now - lastPaddleSentAt > 25) {
     socket.emit('paddle', paddleValue);
     lastPaddleSentAt = now;
   }
@@ -130,27 +148,109 @@ window.addEventListener('keyup', () => {
 });
 
 playButton.addEventListener('click', () => {
+  activeMode = 'online';
   if (!socket.connected) {
+    queueAfterConnect = true;
     socket.connect();
-    showOverlay('↗', 'Reconnecting...', 'Connecting to the match server.', 'CONNECTING', true);
+    showOverlay('↗', 'Connecting to the match server', 'The free server may take a moment to wake up.', 'CONNECTING', true);
     return;
   }
+  joinOnlineQueue();
+});
+
+trainingButton.addEventListener('click', startTraining);
+
+function joinOnlineQueue() {
+  queueAfterConnect = false;
   socket.emit('joinQueue');
   showOverlay('···', 'Finding your opponent', 'You’ll be on the court in a moment.', 'SEARCHING', true);
-});
+}
+
+function startTraining() {
+  queueAfterConnect = false;
+  activeMode = 'training';
+  playerSide = 'left';
+  matchActive = true;
+  paddleValue = 0.5;
+  trainingState = createTrainingState();
+  latestState = {
+    ...trainingState,
+    ball: { ...trainingState.ball },
+    remainingMs: TRAINING_DURATION_MS
+  };
+  trainingStartedAt = performance.now();
+  trainingPreviousFrame = null;
+  youLabel.innerHTML = 'YOU <span class="player-side">— PLAYER</span>';
+  opponentLabel.textContent = 'CPU';
+  youScore.textContent = '00';
+  opponentScore.textContent = '00';
+  clock.textContent = formatTime(TRAINING_DURATION_MS);
+  clockLabel.textContent = 'TRAINING';
+  clock.classList.remove('urgent');
+  matchTagText.textContent = 'SOLO TRAINING';
+  overlay.classList.add('hidden');
+  draw();
+  trainingFrameId = requestAnimationFrame(runTrainingFrame);
+}
+
+function runTrainingFrame(timestamp) {
+  if (!matchActive || activeMode !== 'training') return;
+  const deltaSeconds = trainingPreviousFrame === null ? 0 : (timestamp - trainingPreviousFrame) / 1000;
+  trainingPreviousFrame = timestamp;
+
+  const remainingMs = Math.max(0, TRAINING_DURATION_MS - (timestamp - trainingStartedAt));
+  advanceTrainingState(trainingState, deltaSeconds, paddleValue * HEIGHT);
+  latestState = {
+    ...trainingState,
+    ball: { ...trainingState.ball },
+    remainingMs
+  };
+  youScore.textContent = String(trainingState.leftScore).padStart(2, '0');
+  opponentScore.textContent = String(trainingState.rightScore).padStart(2, '0');
+  clock.textContent = formatTime(remainingMs);
+  clock.classList.toggle('urgent', remainingMs <= 15000);
+  draw();
+
+  if (remainingMs === 0) {
+    finishTraining();
+    return;
+  }
+  trainingFrameId = requestAnimationFrame(runTrainingFrame);
+}
+
+function finishTraining() {
+  matchActive = false;
+  trainingFrameId = null;
+  const result = trainingState.leftScore > trainingState.rightScore
+    ? 'Ahead on points.'
+    : trainingState.leftScore < trainingState.rightScore
+      ? 'The CPU edged you out.'
+      : 'A level finish.';
+  clock.textContent = '00:00';
+  showOverlay('✦', 'Training complete.', `${result} Play online or run another solo session.`, 'FIND AN OPPONENT', false, 'TRAIN AGAIN');
+  draw();
+}
 
 socket.on('connect', () => {
   connectionLabel.textContent = 'ONLINE';
   connectionIndicator.classList.add('connected');
-  playButton.disabled = false;
-  if (overlayTitle.textContent === 'Reconnecting...') {
-    showOverlay('↗', 'Ready when you are.', 'A new match lasts exactly two minutes.', 'FIND AN OPPONENT');
+  if (queueAfterConnect) {
+    joinOnlineQueue();
+  } else {
+    playButton.disabled = false;
+    trainingButton.disabled = false;
   }
+});
+
+socket.on('connect_error', () => {
+  connectionLabel.textContent = 'RETRYING';
+  connectionIndicator.classList.remove('connected');
 });
 
 socket.on('disconnect', () => {
   connectionLabel.textContent = 'OFFLINE';
   connectionIndicator.classList.remove('connected');
+  if (matchActive && activeMode === 'training') return;
   matchActive = false;
   showOverlay('!', 'Connection lost', 'Check your connection, then try again.', 'RECONNECT');
   draw();
@@ -161,21 +261,25 @@ socket.on('waiting', () => {
 });
 
 socket.on('matchStart', ({ side, durationMs }) => {
+  activeMode = 'online';
   playerSide = side;
   matchActive = true;
+  trainingFrameId = null;
   latestState = null;
   youLabel.innerHTML = `YOU <span class="player-side">— ${side.toUpperCase()}</span>`;
+  opponentLabel.textContent = 'OPPONENT';
   youScore.textContent = '00';
   opponentScore.textContent = '00';
   clock.textContent = formatTime(durationMs);
   clockLabel.textContent = 'MATCH TIME';
   clock.classList.remove('urgent');
+  matchTagText.textContent = 'LIVE MULTIPLAYER';
   overlay.classList.add('hidden');
   draw();
 });
 
 socket.on('state', (state) => {
-  if (!matchActive) return;
+  if (!matchActive || activeMode !== 'online') return;
   latestState = state;
   const ownScore = playerSide === 'left' ? state.leftScore : state.rightScore;
   const otherScore = playerSide === 'left' ? state.rightScore : state.leftScore;
@@ -187,7 +291,9 @@ socket.on('state', (state) => {
 });
 
 socket.on('matchEnd', ({ result, reason }) => {
+  if (activeMode !== 'online') return;
   matchActive = false;
+  matchTagText.textContent = 'LIVE MULTIPLAYER';
   const title = result === 'win' ? 'Rally well played.' : result === 'loss' ? 'So close.' : 'Match complete.';
   const copy = reason === 'opponent-disconnected'
     ? 'Your opponent disconnected. Find someone new for another two-minute match.'
@@ -195,7 +301,7 @@ socket.on('matchEnd', ({ result, reason }) => {
       ? 'A level finish. Want a rematch?'
       : `The two-minute match is over. ${result === 'win' ? 'You take the win.' : 'Ready for another rally?'}`;
   clock.textContent = '00:00';
-  showOverlay(result === 'win' ? '✦' : '↻', title, copy, 'PLAY AGAIN');
+  showOverlay(result === 'win' ? '✦' : '↻', title, copy, 'PLAY ONLINE AGAIN', false, 'TRAIN SOLO');
   draw();
 });
 

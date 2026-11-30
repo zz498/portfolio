@@ -17,7 +17,7 @@ In another terminal, run the web client:
 npm run dev
 ```
 
-Open the Vite URL in two browser windows to test matchmaking. The client connects to `http://localhost:3001` by default.
+Open the Vite URL in a browser. Development and production builds connect to the hosted Render match server. To test against a local match server instead, run `VITE_SERVER_URL=http://localhost:3001 npm run dev`.
 
 ## Deploy online
 
@@ -49,7 +49,8 @@ In Android Studio, build a signed APK from **Build → Generate Signed Bundle / 
 
 - **Android / touch:** drag vertically on the court to move your paddle.
 - **Desktop:** move the pointer over the court, or use the up/down arrow keys or W/S.
-- Matches finish after two minutes; the higher score wins.
+- **Training:** choose **Train Solo** to play a two-minute match against the CPU. Training works without a server connection.
+- Online and training matches finish after two minutes; the higher score wins.
 
 Run the server and client checks with:
 

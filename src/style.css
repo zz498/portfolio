@@ -125,6 +125,7 @@ h1 span { color: #859098; }
 .overlay-icon { color: var(--lime); font-size: 24px; margin-bottom: 8px; }
 .court-overlay h2 { margin: 0; font-size: clamp(19px, 3vw, 25px); letter-spacing: -.04em; }
 .court-overlay p { margin: 7px 0 19px; color: #9da8ad; font-size: 12px; }
+.overlay-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 9px; }
 .primary-button {
   display: inline-flex;
   align-items: center;
@@ -143,6 +144,21 @@ h1 span { color: #859098; }
 }
 .primary-button:hover { background: #d3ff7e; transform: translateY(-1px); }
 .primary-button:disabled { cursor: wait; opacity: .7; transform: none; }
+.secondary-button {
+  min-height: 45px;
+  padding: 0 17px;
+  border: 1px solid #46535a;
+  border-radius: 5px;
+  background: #151e23;
+  color: #d1d9d8;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: .08em;
+  cursor: pointer;
+  transition: background .15s, border-color .15s;
+}
+.secondary-button:hover { border-color: #91a47a; background: #1c282b; }
+.secondary-button:disabled { cursor: wait; opacity: .7; }
 
 .arena-footer {
   min-height: 50px;
