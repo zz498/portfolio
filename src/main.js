@@ -242,6 +242,11 @@ function showOverlay(icon, title, copy, buttonText, disabled = false, trainingTe
   overlay.classList.remove('hidden');
 }
 
+function setMatchActive(active) {
+  matchActive = active;
+  arenaCard.classList.toggle('match-active', active);
+}
+
 function formatTime(milliseconds) {
   const seconds = Math.ceil(Math.max(0, milliseconds) / 1000);
   return `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
@@ -402,7 +407,7 @@ function startTraining() {
   queueAfterConnect = false;
   activeMode = 'training';
   playerSide = 'left';
-  matchActive = true;
+  setMatchActive(true);
   paddleValue = 0.5;
   paddleSlider.value = '0.5';
   trainingState = createTrainingState();
@@ -532,7 +537,7 @@ function startTrainingSuddenDeath(timestamp) {
 }
 
 function finishTraining() {
-  matchActive = false;
+  setMatchActive(false);
   trainingFrameId = null;
   trainingPaused = false;
   pauseButton.hidden = true;
@@ -576,7 +581,7 @@ socket.on('disconnect', () => {
   connectionLabel.textContent = 'OFFLINE';
   connectionIndicator.classList.remove('connected');
   if (matchActive && activeMode === 'training') return;
-  matchActive = false;
+  setMatchActive(false);
   showOverlay('!', 'Connection lost', 'Check your connection, then try again.', 'RECONNECT');
   draw();
 });
@@ -588,7 +593,7 @@ socket.on('waiting', () => {
 socket.on('matchStart', ({ side, durationMs }) => {
   activeMode = 'online';
   playerSide = side;
-  matchActive = true;
+  setMatchActive(true);
   trainingPaused = false;
   pauseButton.hidden = true;
   trainingSuddenDeath = false;
@@ -635,7 +640,7 @@ socket.on('finalRound', ({ serveDelayMs }) => {
 
 socket.on('matchEnd', ({ result, reason }) => {
   if (activeMode !== 'online') return;
-  matchActive = false;
+  setMatchActive(false);
   pauseButton.hidden = true;
   matchTagText.textContent = 'LIVE MULTIPLAYER';
   const title = result === 'win' ? 'Rally well played.' : result === 'loss' ? 'So close.' : 'Match complete.';
