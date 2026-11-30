@@ -20,7 +20,7 @@
       <main>
         <section class="intro">
           <p class="eyebrow"><span class="eyebrow-line"></span>THE ORIGINAL. REWIRED.</p>
-          <h1>One court.<br /><span>Two minutes.</span></h1>
+          <h1>One court.<br /><span>One minute.</span></h1>
           <p class="intro-copy">Go head-to-head online or warm up solo against the CPU. Make every return count.</p>
         </section>
 
@@ -93,6 +93,17 @@
         <p class="footnote"><span>01</span> SERVE FAST. STAY SHARP. HAVE FUN.</p>
       </main>
     </div>
+    <dialog class="nickname-dialog" id="nickname-dialog" aria-labelledby="nickname-title" aria-describedby="nickname-description">
+      <form id="nickname-form">
+        <p class="eyebrow"><span class="eyebrow-line"></span>PLAYER PROFILE</p>
+        <h2 id="nickname-title">Choose your nickname</h2>
+        <p class="nickname-description" id="nickname-description">This name appears on the weekly online leaderboard.</p>
+        <label class="nickname-label" for="nickname-input">NICKNAME</label>
+        <input id="nickname-input" name="nickname" type="text" minlength="2" maxlength="16" autocomplete="nickname" required autofocus />
+        <p class="nickname-error" id="nickname-error" role="alert"></p>
+        <button class="primary-button nickname-submit" type="submit">SAVE &amp; PLAY <span aria-hidden="true">→</span></button>
+      </form>
+    </dialog>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

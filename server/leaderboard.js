@@ -1,4 +1,5 @@
 const PLAYER_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const PLAYER_NAME_PATTERN = /^[\p{L}\p{N} _.'-]+$/u;
 
 export function getUtcWeekStart(date = new Date()) {
   const start = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
@@ -12,7 +13,11 @@ export function isValidPlayerProfile(profile) {
     && typeof profile === 'object'
     && typeof profile.playerId === 'string'
     && PLAYER_ID_PATTERN.test(profile.playerId)
-    && profile.name === `RALLY-${profile.playerId.slice(0, 6).toUpperCase()}`;
+    && typeof profile.name === 'string'
+    && [...profile.name].length >= 2
+    && [...profile.name].length <= 16
+    && profile.name.trim() === profile.name
+    && PLAYER_NAME_PATTERN.test(profile.name);
 }
 
 export function createWeeklyLeaderboard(now = () => new Date()) {

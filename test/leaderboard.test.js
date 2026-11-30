@@ -26,10 +26,14 @@ describe('weekly online leaderboard', () => {
     assert.deepEqual(leaderboard.getSnapshot(), { weekStart: '2026-12-07', entries: [] });
   });
 
-  it('accepts only matching UUID guest names', () => {
+  it('accepts valid UUIDs with safe, bounded player nicknames', () => {
     const valid = profile('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
     assert.equal(isValidPlayerProfile(valid), true);
-    assert.equal(isValidPlayerProfile({ ...valid, name: 'PLAYER' }), false);
+    assert.equal(isValidPlayerProfile({ ...valid, name: 'PLAYER' }), true);
+    assert.equal(isValidPlayerProfile({ ...valid, name: 'Élodie_7' }), true);
+    assert.equal(isValidPlayerProfile({ ...valid, name: '<script>' }), false);
+    assert.equal(isValidPlayerProfile({ ...valid, name: 'A' }), false);
+    assert.equal(isValidPlayerProfile({ ...valid, name: 'A'.repeat(17) }), false);
     assert.equal(isValidPlayerProfile({ playerId: 'not-a-uuid', name: 'RALLY-NOT-A-' }), false);
   });
 });

@@ -31,8 +31,12 @@ const connectionLabel = document.querySelector('#connection-label');
 const connectionIndicator = document.querySelector('.online-indicator');
 const leaderboardList = document.querySelector('#leaderboard-list');
 const leaderboardWeek = document.querySelector('#leaderboard-week');
+const nicknameDialog = document.querySelector('#nickname-dialog');
+const nicknameForm = document.querySelector('#nickname-form');
+const nicknameInput = document.querySelector('#nickname-input');
+const nicknameError = document.querySelector('#nickname-error');
 const socketUrl = import.meta.env.VITE_SERVER_URL || 'http://localhost:3001';
-const guestProfile = getGuestProfile();
+let guestProfile = getGuestProfile();
 
 const socket = io(socketUrl, { autoConnect: true, reconnection: true });
 let matchActive = false;
@@ -76,7 +80,15 @@ function isValidGuestProfile(profile) {
     && typeof profile === 'object'
     && typeof profile.playerId === 'string'
     && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(profile.playerId)
-    && profile.name === `RALLY-${profile.playerId.slice(0, 6).toUpperCase()}`;
+    && isValidNickname(profile.name);
+}
+
+function isValidNickname(name) {
+  return typeof name === 'string'
+    && [...name].length >= 2
+    && [...name].length <= 16
+    && name.trim() === name
+    && /^[\p{L}\p{N} _.'-]+$/u.test(name);
 }
 
 function createGuestId() {
@@ -121,6 +133,33 @@ function renderLeaderboard(snapshot) {
     leaderboardList.append(row);
   }
 }
+
+nicknameForm.addEventListener('submit', (event) => {
+  event.preventDefault();
+  const name = nicknameInput.value.trim().replace(/\s+/gu, ' ');
+  if (!isValidNickname(name)) {
+    nicknameError.textContent = 'Use 2–16 letters or numbers. Spaces, dots, apostrophes, hyphens, and underscores are allowed.';
+    nicknameInput.setAttribute('aria-invalid', 'true');
+    nicknameInput.focus();
+    return;
+  }
+
+  guestProfile = { ...guestProfile, name };
+  try {
+    localStorage.setItem('arcade-pong-guest-profile', JSON.stringify(guestProfile));
+  } catch (error) {
+    console.warn('Could not save the selected nickname in this browser; it will last for this visit.', error);
+  }
+  if (socket.connected) socket.emit('playerProfile', guestProfile);
+  if (nicknameDialog.close) nicknameDialog.close();
+  else nicknameDialog.removeAttribute('open');
+});
+
+nicknameInput.addEventListener('input', () => {
+  nicknameError.textContent = '';
+  nicknameInput.removeAttribute('aria-invalid');
+});
+nicknameDialog.addEventListener('cancel', (event) => event.preventDefault());
 
 function resizeCanvas() {
   const bounds = canvas.getBoundingClientRect();
@@ -619,6 +658,9 @@ window.addEventListener('resize', () => {
   resizeCanvas();
 });
 resizeCanvas();
+nicknameInput.value = guestProfile.name;
+if (nicknameDialog.showModal) nicknameDialog.showModal();
+else nicknameDialog.setAttribute('open', '');
 window.setInterval(() => {
   if (!matchActive || !latestState) draw();
 }, 1000);

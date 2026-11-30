@@ -17,7 +17,7 @@ describe('Arcade Pong match server', () => {
       const first = createClient(`http://127.0.0.1:${port}`, { reconnection: false });
       clients.push(first);
       await once(first, 'connect');
-      const firstProfile = makeProfile('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
+      const firstProfile = { ...makeProfile('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'), name: 'Ace' };
       const firstLeaderboard = once(first, 'leaderboard');
       first.emit('playerProfile', firstProfile);
       const initialLeaderboard = await firstLeaderboard;
@@ -42,6 +42,10 @@ describe('Arcade Pong match server', () => {
       assert.notEqual(leftMatch.side, rightMatch.side);
       assert.ok(state.remainingMs <= 60_000 && state.remainingMs > 59_000);
       assert.equal(typeof state.ball.x, 'number');
+
+      const profileError = once(first, 'playerProfileError');
+      first.emit('playerProfile', { ...firstProfile, name: 'Changed' });
+      assert.match((await profileError).message, /cannot change during a match/);
 
       const movedState = once(first, 'state');
       first.emit('paddle', 0);

@@ -26,6 +26,38 @@ body {
 
 button { font: inherit; }
 
+.nickname-dialog {
+  width: min(420px, calc(100vw - 32px));
+  padding: 27px;
+  border: 1px solid #354047;
+  border-radius: 9px;
+  background: #10171b;
+  color: #f3f5f4;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, .55);
+}
+.nickname-dialog:not([open]) { display: none; }
+.nickname-dialog[open] { position: fixed; z-index: 10000; margin: auto; }
+.nickname-dialog::backdrop { background: rgba(3, 7, 10, .78); backdrop-filter: blur(5px); }
+.nickname-dialog .eyebrow { margin-bottom: 12px; }
+.nickname-dialog h2 { margin: 0; font-size: 25px; letter-spacing: -.05em; }
+.nickname-description { margin: 8px 0 22px; color: #9da8ad; font-size: 13px; line-height: 1.5; }
+.nickname-label { display: block; margin-bottom: 7px; color: #9da8ad; font: 9px var(--mono); letter-spacing: .1em; }
+#nickname-input {
+  width: 100%;
+  height: 48px;
+  padding: 0 12px;
+  border: 1px solid #46535a;
+  border-radius: 4px;
+  outline: none;
+  background: #0b1115;
+  color: #f3f5f4;
+  font: 15px var(--mono);
+}
+#nickname-input:focus { border-color: var(--lime); box-shadow: 0 0 0 2px rgba(197, 244, 107, .14); }
+#nickname-input[aria-invalid="true"] { border-color: #ff8476; }
+.nickname-error { min-height: 16px; margin: 7px 0 11px; color: #ff9a8d; font-size: 11px; line-height: 1.45; }
+.nickname-submit { width: 100%; justify-content: center; }
+
 .page-shell { width: min(1056px, calc(100% - 48px)); margin: 0 auto; }
 
 .topbar {
