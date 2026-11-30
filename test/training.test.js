@@ -23,6 +23,9 @@ describe('single-player training', () => {
     assert.equal(state.ball.x, 500);
     assert.equal(state.ball.y, 250);
     assert.equal(Math.abs(state.ball.vx), 350);
+
+    advanceTrainingState(state, 1 / 60, 250);
+    assert.notEqual(state.ball.x, 500);
   });
 
   it('returns the ball from the CPU paddle and awards points when a paddle misses', () => {

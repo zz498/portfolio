@@ -489,6 +489,7 @@ function startTrainingSuddenDeath(timestamp) {
     remainingMs: 0
   };
   showFinalRoundBanner(2500);
+  trainingFrameId = requestAnimationFrame(runTrainingFrame);
 }
 
 function finishTraining() {
