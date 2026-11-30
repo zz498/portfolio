@@ -1,15 +1,28 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { advanceTrainingState, createTrainingState, TRAINING_DURATION_MS } from '../src/training.js';
+import { advanceTrainingState, createTrainingState, startTrainingFinalRound, TRAINING_DURATION_MS } from '../src/training.js';
 
 describe('single-player training', () => {
-  it('starts a two-minute match and clamps the player paddle to the court', () => {
+  it('starts a one-minute match and clamps the player paddle to the court', () => {
     const state = createTrainingState();
 
-    assert.equal(TRAINING_DURATION_MS, 120_000);
+    assert.equal(TRAINING_DURATION_MS, 60_000);
     assert.equal(state.leftY, 250);
     advanceTrainingState(state, 0, -100);
     assert.equal(state.leftY, 43);
+  });
+
+  it('resets the ball to center when a tied match enters its final round', () => {
+    const state = createTrainingState();
+    state.leftScore = 2;
+    state.rightScore = 2;
+    state.ball.x = 100;
+
+    startTrainingFinalRound(state);
+
+    assert.equal(state.ball.x, 500);
+    assert.equal(state.ball.y, 250);
+    assert.equal(Math.abs(state.ball.vx), 350);
   });
 
   it('returns the ball from the CPU paddle and awards points when a paddle misses', () => {

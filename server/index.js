@@ -1,10 +1,12 @@
 import http from 'node:http';
 import { randomUUID } from 'node:crypto';
 import { Server } from 'socket.io';
+import { createWeeklyLeaderboard, isValidPlayerProfile } from './leaderboard.js';
 
 const WIDTH = 1000;
 const HEIGHT = 500;
-const MATCH_DURATION_MS = 120_000;
+const MATCH_DURATION_MS = 60_000;
+const FINAL_ROUND_SERVE_DELAY_MS = 2500;
 const TICK_MS = 1000 / 60;
 const BROADCAST_EVERY_TICKS = 2;
 const PADDLE_X = { left: 40, right: WIDTH - 40 };
@@ -31,15 +33,46 @@ const io = new Server(httpServer, {
 
 const waitingPlayers = [];
 const activeMatches = new Map();
+const weeklyLeaderboard = createWeeklyLeaderboard();
+
+function createGuestProfile(playerId = randomUUID()) {
+  return {
+    playerId,
+    name: `RALLY-${playerId.slice(0, 6).toUpperCase()}`
+  };
+}
+
+function broadcastLeaderboard() {
+  for (const socket of io.sockets.sockets.values()) sendLeaderboard(socket);
+}
+
+function sendLeaderboard(socket) {
+  const { weekStart, entries } = weeklyLeaderboard.getSnapshot();
+  socket.emit('leaderboard', {
+    weekStart,
+    entries: entries.map(({ playerId, ...entry }) => ({
+      ...entry,
+      isSelf: playerId === socket.data.playerProfile.playerId
+    }))
+  });
+}
+
+setInterval(broadcastLeaderboard, 60_000).unref();
 
 function createMatch(leftSocket, rightSocket) {
   const match = {
     id: randomUUID(),
     players: { left: leftSocket, right: rightSocket },
+    playerProfiles: {
+      left: leftSocket.data.playerProfile,
+      right: rightSocket.data.playerProfile
+    },
     paddleY: { left: HEIGHT / 2, right: HEIGHT / 2 },
     score: { left: 0, right: 0 },
     ball: { x: WIDTH / 2, y: HEIGHT / 2, vx: 350, vy: 115 },
     startedAt: Date.now(),
+    suddenDeath: false,
+    finalRoundStartedAt: 0,
     tick: 0,
     interval: null,
     ended: false
@@ -71,8 +104,16 @@ function joinQueue(socket) {
 
 function tickMatch(match) {
   if (match.ended) return;
-  if (Date.now() - match.startedAt >= MATCH_DURATION_MS) {
-    finishMatch(match, 'time');
+  const now = Date.now();
+  if (!match.suddenDeath && now - match.startedAt >= MATCH_DURATION_MS) {
+    if (match.score.left === match.score.right) {
+      startFinalRound(match);
+    } else {
+      finishMatch(match, 'time');
+    }
+    return;
+  }
+  if (match.suddenDeath && now - match.finalRoundStartedAt < FINAL_ROUND_SERVE_DELAY_MS) {
     return;
   }
 
@@ -109,14 +150,36 @@ function tickMatch(match) {
 
   if (ball.x < -BALL_RADIUS) {
     match.score.right += 1;
+    weeklyLeaderboard.recordGoal(match.playerProfiles.right);
+    broadcastLeaderboard();
+    if (match.suddenDeath) {
+      finishMatch(match, 'sudden-death');
+      return;
+    }
     resetBall(match, -1);
   } else if (ball.x > WIDTH + BALL_RADIUS) {
     match.score.left += 1;
+    weeklyLeaderboard.recordGoal(match.playerProfiles.left);
+    broadcastLeaderboard();
+    if (match.suddenDeath) {
+      finishMatch(match, 'sudden-death');
+      return;
+    }
     resetBall(match, 1);
   }
 
   match.tick += 1;
   if (match.tick % BROADCAST_EVERY_TICKS === 0) broadcastState(match);
+}
+
+function startFinalRound(match) {
+  match.suddenDeath = true;
+  match.finalRoundStartedAt = Date.now();
+  resetBall(match, Math.random() < 0.5 ? -1 : 1);
+  for (const socket of Object.values(match.players)) {
+    socket.emit('finalRound', { serveDelayMs: FINAL_ROUND_SERVE_DELAY_MS });
+  }
+  broadcastState(match);
 }
 
 function resetBall(match, direction) {
@@ -136,7 +199,10 @@ function broadcastState(match) {
     ball: { x: match.ball.x, y: match.ball.y },
     leftScore: match.score.left,
     rightScore: match.score.right,
-    remainingMs: Math.max(0, MATCH_DURATION_MS - (Date.now() - match.startedAt))
+    remainingMs: match.suddenDeath
+      ? 0
+      : Math.max(0, MATCH_DURATION_MS - (Date.now() - match.startedAt)),
+    suddenDeath: match.suddenDeath
   };
   for (const socket of Object.values(match.players)) socket.emit('state', state);
 }
@@ -163,6 +229,20 @@ function finishMatch(match, reason, disconnectedSide) {
 }
 
 io.on('connection', (socket) => {
+  socket.data.playerProfile = createGuestProfile();
+  broadcastLeaderboard();
+  socket.on('playerProfile', (profile) => {
+    if (activeMatches.has(socket.id)) {
+      socket.emit('playerProfileError', { message: 'Player identity cannot change during a match.' });
+      return;
+    }
+    if (!isValidPlayerProfile(profile)) {
+      socket.emit('playerProfileError', { message: 'Invalid guest player profile.' });
+      return;
+    }
+    socket.data.playerProfile = profile;
+    sendLeaderboard(socket);
+  });
   socket.on('joinQueue', () => joinQueue(socket));
   socket.on('cancelQueue', () => {
     const index = waitingPlayers.indexOf(socket);

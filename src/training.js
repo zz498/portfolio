@@ -1,4 +1,4 @@
-export const TRAINING_DURATION_MS = 120_000;
+export const TRAINING_DURATION_MS = 60_000;
 
 const WIDTH = 1000;
 const HEIGHT = 500;
@@ -15,6 +15,16 @@ export function createTrainingState() {
     rightScore: 0,
     ball: { x: WIDTH / 2, y: HEIGHT / 2, vx: 350, vy: 115 }
   };
+}
+
+export function startTrainingFinalRound(state) {
+  state.ball = {
+    x: WIDTH / 2,
+    y: HEIGHT / 2,
+    vx: Math.random() < 0.5 ? -350 : 350,
+    vy: (Math.random() * 2 - 1) * 160
+  };
+  return state;
 }
 
 export function advanceTrainingState(state, deltaSeconds, playerY) {

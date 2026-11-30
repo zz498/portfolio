@@ -4,7 +4,7 @@ import { io as createClient } from 'socket.io-client';
 import { spawn } from 'node:child_process';
 
 describe('Arcade Pong match server', () => {
-  it('queues two players, starts a two-minute match, and streams its state', async () => {
+  it('queues two players, starts a one-minute match, and streams its state', async () => {
     const port = 3100 + Math.floor(Math.random() * 500);
     const server = spawn(process.execPath, ['server/index.js'], {
       env: { ...process.env, PORT: String(port) },
@@ -17,6 +17,13 @@ describe('Arcade Pong match server', () => {
       const first = createClient(`http://127.0.0.1:${port}`, { reconnection: false });
       clients.push(first);
       await once(first, 'connect');
+      const firstProfile = makeProfile('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
+      const firstLeaderboard = once(first, 'leaderboard');
+      first.emit('playerProfile', firstProfile);
+      const initialLeaderboard = await firstLeaderboard;
+      assert.match(initialLeaderboard.weekStart, /^\d{4}-\d{2}-\d{2}$/);
+      assert.deepEqual(initialLeaderboard.entries, []);
+
       const waiting = once(first, 'waiting');
       first.emit('joinQueue');
       await waiting;
@@ -30,10 +37,10 @@ describe('Arcade Pong match server', () => {
       second.emit('joinQueue');
 
       const [leftMatch, rightMatch, state] = await Promise.all([firstStart, secondStart, firstState]);
-      assert.equal(leftMatch.durationMs, 120_000);
-      assert.equal(rightMatch.durationMs, 120_000);
+      assert.equal(leftMatch.durationMs, 60_000);
+      assert.equal(rightMatch.durationMs, 60_000);
       assert.notEqual(leftMatch.side, rightMatch.side);
-      assert.ok(state.remainingMs <= 120_000 && state.remainingMs > 119_000);
+      assert.ok(state.remainingMs <= 60_000 && state.remainingMs > 59_000);
       assert.equal(typeof state.ball.x, 'number');
 
       const movedState = once(first, 'state');
@@ -72,4 +79,8 @@ async function waitForServer(port) {
     }
   }
   throw new Error('Match server did not start');
+}
+
+function makeProfile(playerId) {
+  return { playerId, name: `RALLY-${playerId.slice(0, 6).toUpperCase()}` };
 }

@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#090d12" />
-    <meta name="description" content="A fast, head-to-head online Pong match. Two players, one two-minute rally." />
+    <meta name="description" content="A fast, head-to-head online Pong match. Two players, one-minute rounds." />
     <title>Arcade Pong — Online Match</title>
   </head>
   <body>
@@ -32,7 +32,7 @@
             </div>
             <div class="match-clock">
               <span class="clock-label" id="clock-label">MATCH TIME</span>
-              <span class="clock-number" id="clock">02:00</span>
+              <span class="clock-number" id="clock">01:00</span>
             </div>
             <div class="player-score opponent-score">
               <span class="player-label" id="opponent-label">OPPONENT</span>
@@ -42,10 +42,14 @@
 
           <div class="court-wrap" id="court-wrap">
             <canvas id="court" aria-label="Pong court. Drag or use the arrow keys to move your paddle."></canvas>
+            <div class="final-round-banner" id="final-round-banner" aria-live="assertive" hidden>
+              <span class="final-round-title">FINAL ROUND</span>
+              <span class="final-round-subtitle">NEXT GOAL WINS</span>
+            </div>
             <div class="court-overlay" id="court-overlay">
               <span class="overlay-icon" id="overlay-icon">↗</span>
               <h2 id="overlay-title">Ready when you are.</h2>
-              <p id="overlay-copy">Play online or train solo against the CPU. Both modes last two minutes.</p>
+              <p id="overlay-copy">Play online or train solo against the CPU. Both modes last one minute.</p>
               <div class="overlay-actions">
                 <button class="primary-button" id="play-button" type="button">FIND AN OPPONENT <span aria-hidden="true">→</span></button>
                 <button class="secondary-button" id="training-button" type="button">TRAIN SOLO</button>
@@ -70,6 +74,20 @@
             <button class="fullscreen-button" id="fullscreen-button" type="button" aria-label="Enter fullscreen" title="Enter fullscreen"><span aria-hidden="true">⛶</span><span class="fullscreen-button-label">FULLSCREEN</span></button>
             <span class="fullscreen-status" id="fullscreen-status" role="status" aria-live="polite"></span>
           </div>
+        </section>
+
+        <section class="leaderboard" aria-labelledby="leaderboard-title">
+          <div class="leaderboard-heading">
+            <div>
+              <p class="eyebrow"><span class="eyebrow-line"></span>ONLINE MATCHES · UTC</p>
+              <h2 id="leaderboard-title">Weekly top scorers</h2>
+            </div>
+            <span class="leaderboard-week" id="leaderboard-week">THIS WEEK</span>
+          </div>
+          <ol class="leaderboard-list" id="leaderboard-list" aria-live="polite">
+            <li class="leaderboard-empty">Loading this week’s scores…</li>
+          </ol>
+          <p class="leaderboard-note">Guest names stay in this browser. Scores are kept in memory and may reset when the free server restarts.</p>
         </section>
 
         <p class="footnote"><span>01</span> SERVE FAST. STAY SHARP. HAVE FUN.</p>

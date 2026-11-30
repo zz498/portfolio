@@ -1,6 +1,6 @@
 # Arcade Pong
 
-A real-time, two-player Pong game with server-authoritative gameplay and timed, **120-second matches**. The responsive web client can also be packaged as an Android app with Capacitor.
+A real-time, two-player Pong game with server-authoritative gameplay and timed, **60-second matches**. Tied matches go to sudden death: the next goal wins. The responsive web client can also be packaged as an Android app with Capacitor.
 
 ## Run locally
 
@@ -50,8 +50,9 @@ In Android Studio, build a signed APK from **Build → Generate Signed Bundle / 
 - **Android / touch:** drag vertically on the court to move your paddle.
 - **Mobile fullscreen:** use the fullscreen button; the bottom slider moves your paddle up and down.
 - **Desktop:** move the pointer over the court, or use the up/down arrow keys or W/S.
-- **Training:** choose **Train Solo** to play a two-minute match against the CPU. Training works without a server connection and can be paused.
-- Online and training matches finish after two minutes; the higher score wins.
+- **Training:** choose **Train Solo** to play a one-minute match against the CPU. Training works without a server connection and can be paused.
+- Online and training matches last one minute; a tied match continues into a final round until someone scores.
+- The online weekly leaderboard counts server-recorded goals from Monday through Sunday (UTC). Anonymous guest names are saved per browser; scores are in memory and may reset when the free server restarts.
 
 Run the server and client checks with:
 
