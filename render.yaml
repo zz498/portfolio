@@ -6,3 +6,8 @@ services:
     buildCommand: npm ci
     startCommand: npm run server
     healthCheckPath: /health
+  - type: web
+    name: arcade-pong-web
+    runtime: static
+    buildCommand: npm ci && npm run build
+    staticPublishPath: ./dist
